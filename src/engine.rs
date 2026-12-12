@@ -98,7 +98,7 @@ impl Default for AnalyzeArgs {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct RunSummary {
     pub files_scanned: usize,
     pub files_analyzed: usize,

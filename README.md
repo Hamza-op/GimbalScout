@@ -85,6 +85,21 @@ the last known-good XML untouched. The latest successful result and its
 statistics survive app restarts, with actions to open the XML, reveal it in the
 file browser, or copy its path.
 
+## Headless CLI
+
+Launch with no arguments to open the desktop GUI, or pass `--input` to run
+headlessly for automated editing workflows:
+
+```powershell
+# People + Motion (720p + embedded YOLO) and write structured summary JSON
+video-tool-windows-x64.exe --input "D:\shoot\walima" --output "D:\shoot\walima\_gimbalscout" --summary-json "D:\shoot\walima\_gimbalscout\summary.json"
+
+# Movement-only fast profile (144p, no YOLO) with linked source audio
+video-tool-windows-x64.exe --input "D:\shoot\walima" --profile movement --include-audio --max-select 6
+```
+
+Run `video-tool-windows-x64.exe --help` for all options.
+
 ## CPU compatibility
 
 The normal release uses ONNX Runtime's CPU provider and Rust's standard x64
