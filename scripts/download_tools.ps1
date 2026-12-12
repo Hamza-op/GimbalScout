@@ -1,6 +1,6 @@
 param(
     [string]$Destination = "$PSScriptRoot\..\assets",
-    [string]$FfmpegUrl = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+    [string]$FfmpegUrl = "",
     [string]$YoloUrl = $env:YOLO_ONNX_URL
 )
 
@@ -12,6 +12,35 @@ $tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("video-tool-assets-" + [
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 New-Item -ItemType Directory -Force -Path $tmpRoot | Out-Null
 
+function Download-WithMirrors {
+    param(
+        [string[]]$Urls,
+        [string]$OutFile
+    )
+    foreach ($url in $Urls) {
+        if (-not $url) { continue }
+        Write-Host "Downloading from $url"
+        if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+            & curl.exe --fail --show-error --location --connect-timeout 20 --max-time 600 --retry 5 --retry-delay 5 --retry-all-errors $url -o $OutFile
+            if ($LASTEXITCODE -eq 0 -and (Test-Path $OutFile) -and (Get-Item $OutFile).Length -gt 1024) {
+                return
+            }
+            Write-Warning "curl failed for $url (exit $LASTEXITCODE); trying next mirror..."
+        } else {
+            try {
+                Invoke-WebRequest -Uri $url -OutFile $OutFile -UseBasicParsing -TimeoutSec 300
+                if ((Test-Path $OutFile) -and (Get-Item $OutFile).Length -gt 1024) {
+                    return
+                }
+            } catch {
+                Write-Warning "Invoke-WebRequest failed for $url ($($_.Exception.Message)); trying next mirror..."
+            }
+        }
+        Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
+    }
+    throw "Unable to download archive from any configured mirror."
+}
+
 try {
     $ffmpegArchive = Join-Path $Destination "ffmpeg-tools.zip"
 
@@ -22,8 +51,14 @@ try {
         $extractDir = Join-Path $tmpRoot "ffmpeg"
         $toolDir = Join-Path $tmpRoot "ffmpeg-tools"
 
-        Write-Host "Downloading ffmpeg tools from $FfmpegUrl"
-        Invoke-WebRequest -Uri $FfmpegUrl -OutFile $archive
+        $mirrors = @()
+        if ($FfmpegUrl) { $mirrors += $FfmpegUrl }
+        $mirrors += @(
+            "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+            "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+        )
+
+        Download-WithMirrors -Urls $mirrors -OutFile $archive
 
         Write-Host "Extracting ffmpeg tools"
         Expand-Archive -Path $archive -DestinationPath $extractDir -Force
@@ -48,8 +83,7 @@ try {
         if (Test-Path $yolo) {
             Write-Host "YOLO model already exists in $Destination"
         } else {
-            Write-Host "Downloading YOLO model from $YoloUrl"
-            Invoke-WebRequest -Uri $YoloUrl -OutFile $yolo
+            Download-WithMirrors -Urls @($YoloUrl) -OutFile $yolo
         }
     } else {
         Write-Host "YOLO_ONNX_URL not set; skipping optional yolo.onnx download"
